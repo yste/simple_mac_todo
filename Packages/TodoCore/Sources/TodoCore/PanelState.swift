@@ -1,0 +1,238 @@
+import Foundation
+
+/// パネルが受け取るキー入力
+public enum PanelKey: Equatable, Sendable {
+    case up, down, left, right
+    case enter, shiftEnter, escape, ctrlBackspace
+}
+
+/// パネルに並ぶ1行
+public enum PanelRow: Hashable, Sendable {
+    case genre(Genre.ID)
+    case todo(TodoItem.ID)
+    case addTodo(genre: Genre.ID)
+    case addGenre
+}
+
+/// キー入力の結果、呼び出し側（UI）が行うべきこと
+public enum PanelEffect: Equatable, Sendable {
+    case none
+    case boardChanged
+    case closePanel
+}
+
+/// 編集対象
+public enum EditTarget: Hashable, Sendable {
+    case todo(TodoItem.ID)
+    case newTodo(genre: Genre.ID)
+    case genreName(Genre.ID)
+    case newGenre
+}
+
+public enum PanelMode: Equatable, Sendable {
+    case browsing
+    case editing(EditTarget)
+    /// TODO を含むジャンルの削除確認待ち（確認ダイアログは UI 側で表示する）
+    case confirmingGenreDeletion(Genre.ID)
+}
+
+/// フォーカス位置と入力モードを持ち、キー入力で状態遷移する
+public struct PanelState: Equatable, Sendable {
+    public private(set) var board: TodoBoard
+    public private(set) var focus: PanelRow
+    public private(set) var mode: PanelMode = .browsing
+    /// 編集中のテキスト（UI の入力欄とバインドする）
+    public var editingText: String = ""
+
+    public init(board: TodoBoard) {
+        self.board = board
+        self.focus = .addGenre
+        self.focus = rows.first ?? .addGenre
+    }
+
+    public var rows: [PanelRow] {
+        var rows: [PanelRow] = []
+        for genre in board.genres {
+            rows.append(.genre(genre.id))
+            guard !genre.isCollapsed else { continue }
+            rows += genre.todos.map { .todo($0.id) }
+            rows.append(.addTodo(genre: genre.id))
+        }
+        rows.append(.addGenre)
+        return rows
+    }
+
+    /// クリック等で行を直接フォーカスする
+    public mutating func setFocus(_ row: PanelRow) {
+        guard mode == .browsing, rows.contains(row) else { return }
+        focus = row
+    }
+
+    /// 行のクリック: フォーカスして Enter と同じ動作をする
+    @discardableResult
+    public mutating func activate(_ row: PanelRow) -> PanelEffect {
+        setFocus(row)
+        guard focus == row else { return .none }
+        return handle(.enter)
+    }
+
+    @discardableResult
+    public mutating func handle(_ key: PanelKey) -> PanelEffect {
+        switch mode {
+        case .editing(let target):
+            return handleEditing(key, target: target)
+        case .confirmingGenreDeletion:
+            if key == .escape { cancelGenreDeletion() }
+            return .none
+        case .browsing:
+            break
+        }
+        switch key {
+        case .up:
+            moveFocus(by: -1)
+        case .down:
+            moveFocus(by: 1)
+        case .left:
+            return setCollapsedOnFocusedGenre(true)
+        case .right:
+            return setCollapsedOnFocusedGenre(false)
+        case .enter:
+            beginEditing()
+        case .ctrlBackspace:
+            return deleteFocusedItem()
+        case .escape:
+            return .closePanel
+        case .shiftEnter:
+            break
+        }
+        return .none
+    }
+
+    /// ジャンル削除の確認ダイアログで承認された
+    @discardableResult
+    public mutating func confirmGenreDeletion() -> PanelEffect {
+        guard case .confirmingGenreDeletion(let id) = mode else { return .none }
+        mode = .browsing
+        return removeGenre(id)
+    }
+
+    /// ジャンル削除の確認ダイアログでキャンセルされた
+    public mutating func cancelGenreDeletion() {
+        guard case .confirmingGenreDeletion = mode else { return }
+        mode = .browsing
+    }
+
+    /// 折りたたみボタンのクリック
+    @discardableResult
+    public mutating func toggleCollapsed(genre id: Genre.ID) -> PanelEffect {
+        guard mode == .browsing,
+              let genre = board.genres.first(where: { $0.id == id }),
+              (try? board.setCollapsed(!genre.isCollapsed, genreID: id)) != nil
+        else { return .none }
+        if !rows.contains(focus) {
+            focus = .genre(id)
+        }
+        return .boardChanged
+    }
+
+    private mutating func handleEditing(_ key: PanelKey, target: EditTarget) -> PanelEffect {
+        switch key {
+        case .shiftEnter:
+            return commit(target)
+        case .escape:
+            endEditing()
+        default:
+            break
+        }
+        return .none
+    }
+
+    private mutating func beginEditing() {
+        switch focus {
+        case .todo(let id):
+            guard let todo = board.genres.lazy.flatMap(\.todos).first(where: { $0.id == id }) else { return }
+            startEditing(.todo(id), text: todo.title)
+        case .addTodo(let genre):
+            startEditing(.newTodo(genre: genre), text: "")
+        case .genre(let id):
+            guard let genre = board.genres.first(where: { $0.id == id }) else { return }
+            startEditing(.genreName(id), text: genre.name)
+        case .addGenre:
+            startEditing(.newGenre, text: "")
+        }
+    }
+
+    private mutating func startEditing(_ target: EditTarget, text: String) {
+        mode = .editing(target)
+        editingText = text
+    }
+
+    private mutating func endEditing() {
+        mode = .browsing
+        editingText = ""
+    }
+
+    private mutating func commit(_ target: EditTarget) -> PanelEffect {
+        do {
+            switch target {
+            case .todo(let id):
+                try board.updateTodo(id: id, title: editingText)
+            case .newTodo(let genre):
+                try board.addTodo(to: genre, title: editingText)
+            case .genreName(let id):
+                try board.renameGenre(id: id, to: editingText)
+            case .newGenre:
+                let id = try board.addGenre(name: editingText)
+                focus = .addTodo(genre: id)
+            }
+        } catch {
+            // 空白のみ等は確定せず編集を続ける
+            return .none
+        }
+        endEditing()
+        return .boardChanged
+    }
+
+    private mutating func deleteFocusedItem() -> PanelEffect {
+        switch focus {
+        case .todo(let id):
+            return removeFocusedRow { try $0.completeTodo(id: id) }
+        case .genre(let id):
+            guard let genre = board.genres.first(where: { $0.id == id }) else { return .none }
+            if genre.todos.isEmpty {
+                return removeGenre(id)
+            }
+            mode = .confirmingGenreDeletion(id)
+            return .none
+        default:
+            return .none
+        }
+    }
+
+    private mutating func removeGenre(_ id: Genre.ID) -> PanelEffect {
+        removeFocusedRow { try $0.removeGenre(id: id) }
+    }
+
+    /// 削除操作を行い、フォーカスを同じ位置（なければ最終行）の行へ移す
+    private mutating func removeFocusedRow(_ remove: (inout TodoBoard) throws -> Void) -> PanelEffect {
+        guard let index = rows.firstIndex(of: focus),
+              (try? remove(&board)) != nil
+        else { return .none }
+        let rows = rows
+        focus = rows[min(index, rows.count - 1)]
+        return .boardChanged
+    }
+
+    private mutating func moveFocus(by offset: Int) {
+        let rows = rows
+        guard let index = rows.firstIndex(of: focus) else { return }
+        focus = rows[min(max(index + offset, 0), rows.count - 1)]
+    }
+
+    private mutating func setCollapsedOnFocusedGenre(_ collapsed: Bool) -> PanelEffect {
+        guard case .genre(let id) = focus,
+              (try? board.setCollapsed(collapsed, genreID: id)) != nil
+        else { return .none }
+        return .boardChanged
+    }
+}
