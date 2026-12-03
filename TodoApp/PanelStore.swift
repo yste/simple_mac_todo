@@ -1,0 +1,60 @@
+import Foundation
+import Observation
+import TodoCore
+
+/// PanelState を保持し、変更があれば保存する
+@MainActor
+@Observable
+final class PanelStore {
+    private(set) var state: PanelState
+    private(set) var errorMessage: String?
+
+    @ObservationIgnored private let repository: any TodoRepository
+    /// 読み込みに失敗した場合、既存データを上書きしないよう保存を止める
+    @ObservationIgnored private var canSave = true
+    @ObservationIgnored var onClose: () -> Void = {}
+
+    init(repository: any TodoRepository) {
+        self.repository = repository
+        do {
+            state = PanelState(board: try repository.load())
+        } catch {
+            state = PanelState(board: TodoBoard())
+            canSave = false
+            errorMessage = "データを読み込めませんでした。保存は無効です: \(error.localizedDescription)"
+        }
+    }
+
+    var editingText: String {
+        get { state.editingText }
+        set { state.editingText = newValue }
+    }
+
+    func handle(_ key: PanelKey) { apply(state.handle(key)) }
+    func setFocus(_ row: PanelRow) { state.setFocus(row) }
+    func activate(_ row: PanelRow) { apply(state.activate(row)) }
+    func toggleCollapsed(genre: Genre.ID) { apply(state.toggleCollapsed(genre: genre)) }
+    func confirmGenreDeletion() { apply(state.confirmGenreDeletion()) }
+    func cancelGenreDeletion() { state.cancelGenreDeletion() }
+
+    private func apply(_ effect: PanelEffect) {
+        switch effect {
+        case .none:
+            break
+        case .boardChanged:
+            save()
+        case .closePanel:
+            onClose()
+        }
+    }
+
+    private func save() {
+        guard canSave else { return }
+        do {
+            try repository.save(state.board)
+            errorMessage = nil
+        } catch {
+            errorMessage = "保存に失敗しました: \(error.localizedDescription)"
+        }
+    }
+}

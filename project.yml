@@ -12,6 +12,9 @@ settings:
 packages:
   TodoCore:
     path: Packages/TodoCore
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    from: 3.0.0
 targets:
   TodoApp:
     type: application
@@ -20,6 +23,7 @@ targets:
       - TodoApp
     dependencies:
       - package: TodoCore
+      - package: KeyboardShortcuts
     info:
       path: TodoApp/Info.plist
       properties:
