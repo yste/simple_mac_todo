@@ -1,0 +1,44 @@
+name: TodoApp
+options:
+  bundleIdPrefix: local.todoapp
+  deploymentTarget:
+    macOS: "27.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  TodoCore:
+    path: Packages/TodoCore
+targets:
+  TodoApp:
+    type: application
+    platform: macOS
+    sources:
+      - TodoApp
+    dependencies:
+      - package: TodoCore
+    info:
+      path: TodoApp/Info.plist
+      properties:
+        LSUIElement: true
+        CFBundleDisplayName: TodoApp
+    entitlements:
+      path: TodoApp/TodoApp.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.todoapp.TodoApp
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: true
+schemes:
+  TodoApp:
+    build:
+      targets:
+        TodoApp: all
+    test:
+      targets:
+        - package: TodoCore/TodoCoreTests
