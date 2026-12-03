@@ -28,7 +28,7 @@ struct PanelView: View {
                 .contentShape(Rectangle())
                 .gesture(WindowDragGesture())
         }
-        .frame(width: 600, height: 460)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }

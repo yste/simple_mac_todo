@@ -10,7 +10,7 @@ final class FloatingPanel: NSPanel {
     init(size: NSSize) {
         super.init(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
+            styleMask: [.nonactivatingPanel, .titled, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
@@ -45,23 +45,28 @@ final class FloatingPanel: NSPanel {
 
 @MainActor
 final class PanelController {
-    private static let panelSize = NSSize(width: 600, height: 460)
-    private static let originDefaultsKey = "panelOrigin"
+    private static let defaultSize = NSSize(width: 600, height: 460)
+    private static let minSize = NSSize(width: 400, height: 240)
+    private static let frameDefaultsKey = "panelFrame"
 
     private let store: PanelStore
     private let panel: FloatingPanel
 
     init(store: PanelStore) {
         self.store = store
-        panel = FloatingPanel(size: Self.panelSize)
-        panel.contentView = NSHostingView(rootView: PanelView(store: store))
+        panel = FloatingPanel(size: Self.defaultSize)
+        panel.contentMinSize = Self.minSize
+        let hostingView = NSHostingView(rootView: PanelView(store: store))
+        // サイズはウィンドウ側で決める（SwiftUI の内容サイズに縛られないようにする）
+        hostingView.sizingOptions = []
+        panel.contentView = hostingView
         panel.onKeyDown = { [weak self] event in self?.handleKeyDown(event) ?? false }
         panel.onResignKey = { [weak self] in self?.hide() }
         store.onClose = { [weak self] in self?.hide() }
-        NotificationCenter.default.addObserver(
-            forName: NSWindow.didMoveNotification, object: panel, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.saveOrigin() }
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: panel, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.saveFrame() }
+            }
         }
     }
 
@@ -70,34 +75,39 @@ final class PanelController {
     }
 
     func show() {
-        if let origin = savedOrigin() ?? defaultOrigin() {
-            panel.setFrameOrigin(origin)
+        if let frame = savedFrame() ?? defaultFrame() {
+            panel.setFrame(frame, display: false)
         }
         panel.makeKeyAndOrderFront(nil)
     }
 
-    /// マウスのある画面の中央やや上
-    private func defaultOrigin() -> NSPoint? {
+    /// マウスのある画面の中央やや上に既定サイズで表示
+    private func defaultFrame() -> NSRect? {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        guard let frame = screen?.visibleFrame else { return nil }
-        return NSPoint(
-            x: frame.midX - Self.panelSize.width / 2,
-            y: frame.midY - Self.panelSize.height / 2 + frame.height * 0.1
+        guard let visible = screen?.visibleFrame else { return nil }
+        let size = Self.defaultSize
+        return NSRect(
+            x: visible.midX - size.width / 2,
+            y: visible.midY - size.height / 2 + visible.height * 0.1,
+            width: size.width,
+            height: size.height
         )
     }
 
-    /// 保存済みの位置。つまみ部分が画面外になる場合は nil
-    private func savedOrigin() -> NSPoint? {
-        guard let string = UserDefaults.standard.string(forKey: Self.originDefaultsKey) else { return nil }
-        let origin = NSPointFromString(string)
-        let handle = NSPoint(x: origin.x + Self.panelSize.width / 2, y: origin.y + Self.panelSize.height - 7)
+    /// 保存済みの位置とサイズ。つまみ部分が画面外になる場合は nil
+    private func savedFrame() -> NSRect? {
+        guard let string = UserDefaults.standard.string(forKey: Self.frameDefaultsKey) else { return nil }
+        var frame = NSRectFromString(string)
+        frame.size.width = max(frame.width, Self.minSize.width)
+        frame.size.height = max(frame.height, Self.minSize.height)
+        let handle = NSPoint(x: frame.midX, y: frame.maxY - 7)
         guard NSScreen.screens.contains(where: { $0.visibleFrame.contains(handle) }) else { return nil }
-        return origin
+        return frame
     }
 
-    private func saveOrigin() {
-        UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: Self.originDefaultsKey)
+    private func saveFrame() {
+        UserDefaults.standard.set(NSStringFromRect(panel.frame), forKey: Self.frameDefaultsKey)
     }
 
     func hide() {
