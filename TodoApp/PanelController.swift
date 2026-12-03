@@ -46,6 +46,7 @@ final class FloatingPanel: NSPanel {
 @MainActor
 final class PanelController {
     private static let panelSize = NSSize(width: 600, height: 460)
+    private static let originDefaultsKey = "panelOrigin"
 
     private let store: PanelStore
     private let panel: FloatingPanel
@@ -57,6 +58,11 @@ final class PanelController {
         panel.onKeyDown = { [weak self] event in self?.handleKeyDown(event) ?? false }
         panel.onResignKey = { [weak self] in self?.hide() }
         store.onClose = { [weak self] in self?.hide() }
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didMoveNotification, object: panel, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveOrigin() }
+        }
     }
 
     func toggle() {
@@ -64,17 +70,34 @@ final class PanelController {
     }
 
     func show() {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        if let frame = screen?.visibleFrame {
-            // 画面中央よりやや上
-            let origin = NSPoint(
-                x: frame.midX - Self.panelSize.width / 2,
-                y: frame.midY - Self.panelSize.height / 2 + frame.height * 0.1
-            )
+        if let origin = savedOrigin() ?? defaultOrigin() {
             panel.setFrameOrigin(origin)
         }
         panel.makeKeyAndOrderFront(nil)
+    }
+
+    /// マウスのある画面の中央やや上
+    private func defaultOrigin() -> NSPoint? {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        guard let frame = screen?.visibleFrame else { return nil }
+        return NSPoint(
+            x: frame.midX - Self.panelSize.width / 2,
+            y: frame.midY - Self.panelSize.height / 2 + frame.height * 0.1
+        )
+    }
+
+    /// 保存済みの位置。つまみ部分が画面外になる場合は nil
+    private func savedOrigin() -> NSPoint? {
+        guard let string = UserDefaults.standard.string(forKey: Self.originDefaultsKey) else { return nil }
+        let origin = NSPointFromString(string)
+        let handle = NSPoint(x: origin.x + Self.panelSize.width / 2, y: origin.y + Self.panelSize.height - 7)
+        guard NSScreen.screens.contains(where: { $0.visibleFrame.contains(handle) }) else { return nil }
+        return origin
+    }
+
+    private func saveOrigin() {
+        UserDefaults.standard.set(NSStringFromPoint(panel.frame.origin), forKey: Self.originDefaultsKey)
     }
 
     func hide() {

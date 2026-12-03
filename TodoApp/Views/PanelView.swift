@@ -6,6 +6,7 @@ struct PanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            dragHandle
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
@@ -24,10 +25,23 @@ struct PanelView: View {
             footer
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
+                .contentShape(Rectangle())
+                .gesture(WindowDragGesture())
         }
         .frame(width: 600, height: 460)
         .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// ドラッグでパネルを移動するためのつまみ
+    private var dragHandle: some View {
+        Capsule()
+            .fill(.secondary.opacity(0.5))
+            .frame(width: 36, height: 4)
+            .frame(maxWidth: .infinity)
+            .frame(height: 14)
+            .contentShape(Rectangle())
+            .gesture(WindowDragGesture())
     }
 
     @ViewBuilder
