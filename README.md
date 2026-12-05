@@ -1,0 +1,134 @@
+# TodoApp
+
+macOS のメニューバーに常駐するシンプルな TODO アプリです。
+グローバルホットキーでフローティングパネルを呼び出し、ジャンル別に TODO を登録・編集・完了できます。
+
+```
+┌──────────────────────────────────────────┐
+│                  ━━━                       │
+│ ▼ 仕事                                     │
+│     レポート提出                            │
+│     会議資料作成                            │
+│     ＋                                      │
+│ ▶ 買い物                                   │
+│ ＋ ジャンル追加                              │
+├──────────────────────────────────────────┤
+│ ↑↓ 移動  ←→ 折りたたみ  ↵ 編集/新規  ⇧↵ 確定 … │
+└──────────────────────────────────────────┘
+```
+
+## 特徴
+
+- ホットキー（初期値 `⌥Space`）でどのアプリからでもパネルを表示
+- ジャンルごとに TODO を管理（ジャンルは折りたたみ可）
+- キーボードだけで操作可能（マウス操作にも対応）
+- TODO は複数行で入力可能
+- パネルの位置・サイズはドラッグで変更でき、次回も同じ位置・サイズで表示
+- データはローカルの JSON ファイルに保存（ネットワーク通信なし）
+
+## 動作環境
+
+- macOS 27 以上
+- Xcode 27 以上（ビルドする場合）
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen)（ビルドする場合）
+
+## ビルドと起動
+
+```sh
+# XcodeGen が未導入の場合
+brew install xcodegen
+
+# Xcode プロジェクトを生成（.xcodeproj は生成物のため git 管理外）
+xcodegen generate
+
+# ビルド
+xcodebuild -project TodoApp.xcodeproj -scheme TodoApp -configuration Release -derivedDataPath build build
+
+# 起動
+open build/Build/Products/Release/TodoApp.app
+```
+
+Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcodeproj` で開いてください。
+`project.yml` を変更したときは `xcodegen generate` を再実行します。
+
+起動するとメニューバーにアイコン（☑）が表示されます。Dock には表示されません。
+
+## 使い方
+
+### メニューバー
+
+| 項目 | 動作 |
+|---|---|
+| パネルを開く | パネルを表示 |
+| 設定... (`⌘,`) | ホットキーの変更 |
+| 終了 (`⌘Q`) | アプリを終了 |
+
+### パネルのキー操作
+
+| フォーカス位置 / 状態 | キー | 動作 |
+|---|---|---|
+| 通常時 | `↑` `↓` | 行を移動 |
+| 通常時 | `esc` | パネルを閉じる |
+| TODO 行 | `↵` | 編集開始 |
+| TODO 行 | `⌃⌫` | 完了（削除） |
+| ＋ 行 | `↵` / クリック | TODO を新規入力 |
+| ジャンル行 | `↵` | ジャンル名を編集 |
+| ジャンル行 | `←` / `→` / ▼ クリック | 折りたたむ / 展開する |
+| ジャンル行 | `⌃⌫` | ジャンル削除（TODO がある場合は確認後、`↵` で削除 / `esc` でキャンセル） |
+| ＋ ジャンル追加 行 | `↵` / クリック | ジャンルを新規入力 |
+| 編集中・新規入力中 | `⇧↵` | 確定して保存 |
+| 編集中・新規入力中 | `↵` | 改行（TODO のみ） |
+| 編集中・新規入力中 | `esc` | 保存せずに終了 |
+
+- パネルの外をクリックすると閉じます
+- 上端のつまみ・下部のヒント欄をドラッグで移動、パネルの端・角をドラッグでサイズ変更できます
+
+## データの保存場所
+
+App Sandbox が有効なため、データはアプリのコンテナ内に保存されます。
+
+```
+~/Library/Containers/local.todoapp.TodoApp/Data/Library/Application Support/TodoApp/todos.json
+```
+
+- 書き込みはアトミックで、ファイルのパーミッションは `600` です
+- ファイルが破損していた場合は `todos.json.broken-<日時>` に退避し、空の状態で起動します
+
+## 開発
+
+### 構成
+
+```
+.
+├── project.yml              # XcodeGen 定義
+├── TodoApp/                 # アプリ本体（UI・OS 連携）
+│   ├── TodoApp.swift          エントリポイント・メニューバー・ホットキー登録
+│   ├── PanelController.swift  フローティングパネルとキー入力の転送
+│   ├── PanelStore.swift       状態の保持と保存
+│   └── Views/                 SwiftUI ビュー
+├── Packages/TodoCore/       # ロジック（UI 非依存の Swift Package）
+│   ├── Sources/TodoCore/
+│   │   ├── Models.swift         Genre / TodoItem
+│   │   ├── TodoBoard.swift      ジャンル・TODO の操作
+│   │   ├── PanelState.swift     キー操作の状態遷移
+│   │   └── TodoRepository.swift JSON ファイルへの保存
+│   └── Tests/TodoCoreTests/
+└── docs/design.md           # 設計書
+```
+
+キー操作の仕様は `PanelState` に集約されており、UI を起動せずにテストできます。
+
+### テスト
+
+```sh
+cd Packages/TodoCore
+swift test
+```
+
+### 使用ライブラリ
+
+- [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) — グローバルホットキー（アクセシビリティ権限不要）
+
+## 設計
+
+詳細は [docs/design.md](docs/design.md) を参照してください。
