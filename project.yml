@@ -33,6 +33,9 @@ targets:
       path: TodoApp/TodoApp.entitlements
       properties:
         com.apple.security.app-sandbox: true
+        # データを Claude 等からも読めるよう ~/.todoapp/ のみ読み書きを許可（App Store 配布しないため可）
+        com.apple.security.temporary-exception.files.home-relative-path.read-write:
+          - /.todoapp/
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.todoapp.TodoApp

@@ -5,7 +5,7 @@ public protocol TodoRepository: Sendable {
     func save(_ board: TodoBoard) throws
 }
 
-/// TodoBoard を JSON ファイルに保存する。
+/// TodoBoard を JSON ファイルに保存する（v1 形式。現在は Markdown への移行元としてのみ使用）
 /// - 書き込みはアトミック、ディレクトリ 700 / ファイル 600
 /// - 読み込めないファイルは上書きせず `<name>.broken-<timestamp>` に退避する
 public struct JSONFileTodoRepository: TodoRepository {
@@ -25,38 +25,20 @@ public struct JSONFileTodoRepository: TodoRepository {
     }
 
     public func load() throws -> TodoBoard {
-        let data: Data
-        do {
-            data = try Data(contentsOf: fileURL)
-        } catch CocoaError.fileReadNoSuchFile {
-            return TodoBoard()
-        }
+        guard let data = try SecureFile.read(fileURL) else { return TodoBoard() }
 
         guard let stored = try? Self.decoder.decode(StoredData.self, from: data),
             stored.version == Self.currentVersion
         else {
-            try moveAsideBrokenFile()
+            try SecureFile.moveAside(fileURL, now: now())
             return TodoBoard()
         }
         return TodoBoard(genres: stored.genres)
     }
 
     public func save(_ board: TodoBoard) throws {
-        let fm = FileManager.default
-        let dir = fileURL.deletingLastPathComponent()
-        try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-
         let data = try Self.encoder.encode(StoredData(version: Self.currentVersion, genres: board.genres))
-        try data.write(to: fileURL, options: .atomic)
-        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
-    }
-
-    private func moveAsideBrokenFile() throws {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withYear, .withMonth, .withDay, .withTime, .withTimeZone]
-        let backupURL = fileURL.deletingLastPathComponent()
-            .appending(path: "\(fileURL.lastPathComponent).broken-\(formatter.string(from: now()))")
-        try FileManager.default.moveItem(at: fileURL, to: backupURL)
+        try SecureFile.write(data, to: fileURL)
     }
 
     private static let encoder: JSONEncoder = {

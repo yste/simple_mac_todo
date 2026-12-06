@@ -37,10 +37,10 @@ public struct TodoBoard: Codable, Equatable, Sendable {
     }
 
     @discardableResult
-    public mutating func addTodo(to genreID: Genre.ID, title: String, now: Date = .now) throws -> TodoItem.ID {
+    public mutating func addTodo(to genreID: Genre.ID, title: String) throws -> TodoItem.ID {
         try Self.validate(title)
         let index = try genreIndex(genreID)
-        let todo = TodoItem(id: UUID(), title: title, createdAt: now)
+        let todo = TodoItem(id: UUID(), title: title)
         genres[index].todos.append(todo)
         return todo.id
     }

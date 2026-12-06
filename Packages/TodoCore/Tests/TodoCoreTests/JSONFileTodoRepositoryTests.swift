@@ -16,7 +16,7 @@ import Testing
     private func makeBoard() throws -> TodoBoard {
         var board = TodoBoard()
         let genre = try board.addGenre(name: "仕事")
-        try board.addTodo(to: genre, title: "レポート\n提出", now: Date(timeIntervalSince1970: 1_700_000_000))
+        try board.addTodo(to: genre, title: "レポート\n提出")
         try board.setCollapsed(true, genreID: genre)
         return board
     }

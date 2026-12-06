@@ -30,13 +30,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var panelController: PanelController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let fileURL = URL.applicationSupportDirectory.appending(path: "TodoApp/todos.json")
-        let store = PanelStore(repository: JSONFileTodoRepository(fileURL: fileURL))
+        let repository = MarkdownFileTodoRepository(
+            fileURL: Self.realHomeDirectory.appending(path: ".todoapp/todos.md"),
+            // v0.1 の保存先（Sandbox コンテナ内の JSON）から移行する
+            legacyJSONURL: URL.applicationSupportDirectory.appending(path: "TodoApp/todos.json")
+        )
+        let store = PanelStore(repository: repository)
         let controller = PanelController(store: store)
         panelController = controller
 
         KeyboardShortcuts.onKeyUp(for: .togglePanel) { [weak controller] in
             controller?.toggle()
         }
+    }
+
+    /// Sandbox 内では NSHomeDirectory() がコンテナを指すため、実際のホームディレクトリを取得する
+    private static var realHomeDirectory: URL {
+        guard let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir else {
+            return URL(filePath: NSHomeDirectory())
+        }
+        return URL(filePath: String(cString: dir), directoryHint: .isDirectory)
     }
 }

@@ -64,11 +64,9 @@ import Testing
     @Test func TODOを追加するとジャンルの末尾に並ぶ() throws {
         var board = TodoBoard()
         let genre = try board.addGenre(name: "仕事")
-        let now = Date(timeIntervalSince1970: 1_000)
-        try board.addTodo(to: genre, title: "A", now: now)
-        try board.addTodo(to: genre, title: "B\n詳細", now: now)
+        try board.addTodo(to: genre, title: "A")
+        try board.addTodo(to: genre, title: "B\n詳細")
         #expect(board.genres[0].todos.map(\.title) == ["A", "B\n詳細"])
-        #expect(board.genres[0].todos[0].createdAt == now)
     }
 
     @Test func 空白のみのTODOは追加できない() throws {

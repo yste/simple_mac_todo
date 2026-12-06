@@ -24,7 +24,7 @@ macOS のメニューバーに常駐するシンプルな TODO アプリです�
 - キーボードだけで操作可能（マウス操作にも対応）
 - TODO は複数行で入力可能
 - パネルの位置・サイズはドラッグで変更でき、次回も同じ位置・サイズで表示
-- データはローカルの JSON ファイルに保存（ネットワーク通信なし）
+- データはローカルの Markdown ファイルに保存（ネットワーク通信なし）。Claude などの AI やエディタからそのまま読める
 
 ## 動作環境
 
@@ -85,14 +85,26 @@ Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcode
 
 ## データの保存場所
 
-App Sandbox が有効なため、データはアプリのコンテナ内に保存されます。
-
 ```
-~/Library/Containers/local.todoapp.TodoApp/Data/Library/Application Support/TodoApp/todos.json
+~/.todoapp/todos.md
 ```
 
+```markdown
+# TODO
+
+## 仕事
+- レポート提出
+- 会議資料作成
+  2行目以降は2スペースでインデント
+
+## 買い物 <!-- collapsed -->
+```
+
+- Claude Code などから `~/.todoapp/todos.md` を読めば TODO の内容を把握できます
+- App Sandbox は有効のまま、`~/.todoapp/` のみ読み書きを許可しています
 - 書き込みはアトミックで、ファイルのパーミッションは `600` です
-- ファイルが破損していた場合は `todos.json.broken-<日時>` に退避し、空の状態で起動します
+- UTF-8 として読めない場合は `todos.md.broken-<日時>` に退避し、空の状態で起動します
+- v0.1 の保存先（Sandbox コンテナ内の `todos.json`）にデータがある場合は、初回起動時に自動で移行します（旧ファイルは `todos.json.migrated` として残ります）
 
 ## 開発
 
@@ -111,7 +123,9 @@ App Sandbox が有効なため、データはアプリのコンテナ内に保�
 │   │   ├── Models.swift         Genre / TodoItem
 │   │   ├── TodoBoard.swift      ジャンル・TODO の操作
 │   │   ├── PanelState.swift     キー操作の状態遷移
-│   │   └── TodoRepository.swift JSON ファイルへの保存
+│   │   ├── TodoMarkdown.swift   TodoBoard ⇔ Markdown 変換
+│   │   ├── MarkdownFileTodoRepository.swift  Markdown ファイルへの保存・旧 JSON からの移行
+│   │   └── TodoRepository.swift 保存プロトコル・旧 JSON 形式の読み込み
 │   └── Tests/TodoCoreTests/
 └── docs/design.md           # 設計書
 ```

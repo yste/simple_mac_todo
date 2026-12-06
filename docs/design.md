@@ -10,7 +10,7 @@ macOS 向けの常駐型 TODO アプリ。グローバルホットキーでフ�
 | 言語 / UI | Swift 6 / SwiftUI（パネルは AppKit `NSPanel`） |
 | 常駐形態 | メニューバー常駐（`LSUIElement`、Dock 非表示） |
 | グローバルホットキー | [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)（アクセシビリティ権限不要） |
-| データ保存 | JSON ファイル |
+| データ保存 | Markdown ファイル（`~/.todoapp/todos.md`） |
 | テスト | Swift Testing |
 | ビルド | Xcode |
 | 配布 | App Store 配布なし（個人利用）。App Sandbox は有効化し権限は最小限 |
@@ -20,7 +20,7 @@ macOS 向けの常駐型 TODO アプリ。グローバルホットキーでフ�
 - ホットキー（初期値 `⌥Space`、設定画面で変更可）でパネルの表示/非表示を切替
 - ジャンルの追加・名前変更・削除・折りたたみ
 - ジャンル配下の TODO の追加・編集・完了（完了 = 削除）
-- 変更のたびに JSON へ保存
+- 変更のたびに Markdown ファイルへ保存
 - メニューバーから パネルを開く / 設定 / 終了
 
 ## 3. 画面設計
@@ -94,7 +94,8 @@ TodoApp.xcodeproj
     ├─ Models          Genre / TodoItem（Codable）
     ├─ TodoBoard       ジャンル・TODO の追加/編集/削除/折りたたみ
     ├─ PanelState      フォーカス位置と入力モードの状態遷移（キー入力 → 状態変化）
-    └─ Repository      保存プロトコル + JSON ファイル実装
+    ├─ TodoMarkdown    TodoBoard ⇔ Markdown 変換
+    └─ Repository      保存プロトコル + Markdown ファイル実装（旧 JSON からの移行）
 ```
 
 - キー操作仕様はすべて `PanelState` に集約する。キー入力を enum で受け取る純粋な状態遷移とし、`swift test` で UI なしに検証する
@@ -102,27 +103,32 @@ TodoApp.xcodeproj
 
 ## 5. データ保存
 
-- 保存先: `~/Library/Application Support/TodoApp/todos.json`（パーミッション 600）
+- 保存先: `~/.todoapp/todos.md`（ディレクトリ 700 / ファイル 600）
+  - Claude 等の AI やエディタから直接読めるよう、Sandbox コンテナ外・Markdown 形式とする
+  - App Sandbox は有効のまま、entitlement `temporary-exception.files.home-relative-path.read-write` で `/.todoapp/` のみ許可
 - 書き込みはアトミック（一時ファイル書き込み → 置換）
-- 読み込み失敗（破損）時は上書きせず `todos.json.broken-<timestamp>` に退避して空状態で起動
+- UTF-8 として読めない場合は上書きせず `todos.md.broken-<timestamp>` に退避して空状態で起動
 
-```json
-{
-  "version": 1,
-  "genres": [
-    {
-      "id": "UUID",
-      "name": "仕事",
-      "isCollapsed": false,
-      "todos": [
-        { "id": "UUID", "title": "レポート提出\n詳細...", "createdAt": "ISO8601" }
-      ]
-    }
-  ]
-}
+```markdown
+# TODO
+
+## 仕事
+- レポート提出
+- 会議資料作成
+  2行目以降は2スペースでインデント（空行は2スペースのみの行）
+
+## 買い物 <!-- collapsed -->
 ```
 
-- `genres` 配列順 = 表示順（作成順）、`todos` 配列順 = 表示順（追加順）
+- `## ` 見出し = ジャンル（記述順 = 表示順）、`- ` 項目 = TODO（記述順 = 表示順）
+- 折りたたみ状態は見出し末尾の `<!-- collapsed -->` で表す
+- ID は保存せず、読み込み時に採番する
+- パースは寛容に行う（解釈できない行は無視、ジャンルより前の TODO は「未分類」ジャンルに入れる、末尾空白が消えた空行も TODO 内として扱う）
+
+### 旧形式からの移行
+
+v0.1 は Sandbox コンテナ内の JSON（`~/Library/Containers/local.todoapp.TodoApp/Data/Library/Application Support/TodoApp/todos.json`）に保存していた。
+`todos.md` が無く旧 JSON がある場合は起動時に Markdown へ移行し、旧ファイルは `todos.json.migrated` に改名して残す。
 
 ## 6. 実装順序（TDD）
 
