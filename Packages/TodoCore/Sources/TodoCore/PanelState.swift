@@ -126,8 +126,8 @@ public struct PanelState: Equatable, Sendable {
     @discardableResult
     public mutating func toggleCollapsed(genre id: Genre.ID) -> PanelEffect {
         guard mode == .browsing,
-              let genre = board.genres.first(where: { $0.id == id }),
-              (try? board.setCollapsed(!genre.isCollapsed, genreID: id)) != nil
+            let genre = board.genres.first(where: { $0.id == id }),
+            (try? board.setCollapsed(!genre.isCollapsed, genreID: id)) != nil
         else { return .none }
         if !rows.contains(focus) {
             focus = .genre(id)
@@ -216,7 +216,7 @@ public struct PanelState: Equatable, Sendable {
     /// 削除操作を行い、フォーカスを同じ位置（なければ最終行）の行へ移す
     private mutating func removeFocusedRow(_ remove: (inout TodoBoard) throws -> Void) -> PanelEffect {
         guard let index = rows.firstIndex(of: focus),
-              (try? remove(&board)) != nil
+            (try? remove(&board)) != nil
         else { return .none }
         let rows = rows
         focus = rows[min(index, rows.count - 1)]
@@ -231,7 +231,7 @@ public struct PanelState: Equatable, Sendable {
 
     private mutating func setCollapsedOnFocusedGenre(_ collapsed: Bool) -> PanelEffect {
         guard case .genre(let id) = focus,
-              (try? board.setCollapsed(collapsed, genreID: id)) != nil
+            (try? board.setCollapsed(collapsed, genreID: id)) != nil
         else { return .none }
         return .boardChanged
     }

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import TodoCore
 
 /// 仕事: [A, B] / 買い物: [] の状態を作る
@@ -23,11 +24,12 @@ private struct Fixture {
 @Suite struct PanelState移動Tests {
     @Test func 行はジャンル_TODO_追加の順に並びジャンル追加行が最後() throws {
         let f = try Fixture()
-        #expect(f.state.rows == [
-            .genre(f.work), .todo(f.a), .todo(f.b), .addTodo(genre: f.work),
-            .genre(f.shopping), .addTodo(genre: f.shopping),
-            .addGenre,
-        ])
+        #expect(
+            f.state.rows == [
+                .genre(f.work), .todo(f.a), .todo(f.b), .addTodo(genre: f.work),
+                .genre(f.shopping), .addTodo(genre: f.shopping),
+                .addGenre,
+            ])
     }
 
     @Test func 初期フォーカスは先頭行() throws {

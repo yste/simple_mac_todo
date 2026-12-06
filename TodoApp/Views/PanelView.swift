@@ -47,7 +47,8 @@ struct PanelView: View {
     @ViewBuilder
     private var footer: some View {
         if case .confirmingGenreDeletion(let id) = store.state.mode,
-           let genre = store.state.board.genres.first(where: { $0.id == id }) {
+            let genre = store.state.board.genres.first(where: { $0.id == id })
+        {
             HStack {
                 Text("「\(genre.name)」と TODO \(genre.todos.count) 件を削除しますか？")
                 Spacer()

@@ -33,7 +33,7 @@ public struct JSONFileTodoRepository: TodoRepository {
         }
 
         guard let stored = try? Self.decoder.decode(StoredData.self, from: data),
-              stored.version == Self.currentVersion
+            stored.version == Self.currentVersion
         else {
             try moveAsideBrokenFile()
             return TodoBoard()
