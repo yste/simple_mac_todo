@@ -139,6 +139,16 @@ cd Packages/TodoCore
 swift test
 ```
 
+### CI
+
+GitHub Actions（`.github/workflows/ci.yml`）で、`main` への push とプルリクエストごとに次を実行します（ランナー: `xcode-27` = macOS 27 + Xcode 27.2）。
+
+1. lint（`swift format lint --strict`）
+2. テスト（`swift test`）
+3. アプリのビルド（プロジェクト内のコンパイラ警告もエラー扱い）
+
+ローカルでは `.claude/hooks/check.sh` で同等のチェックを実行できます。
+
 ### 使用ライブラリ
 
 - [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) — グローバルホットキー（アクセシビリティ権限不要）

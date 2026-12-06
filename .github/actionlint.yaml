@@ -1,0 +1,5 @@
+# actionlint 1.7.12 の組み込みラベル一覧に未収録の GitHub-hosted ランナー
+# https://github.com/actions/runner-images （macOS 27 + Xcode 27: `xcode-27`）
+self-hosted-runner:
+  labels:
+    - xcode-27
