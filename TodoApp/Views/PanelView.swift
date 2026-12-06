@@ -55,7 +55,7 @@ struct PanelView: View {
                 Button("キャンセル (esc)") { store.cancelGenreDeletion() }
                 Button("削除 (↵)", role: .destructive) { store.confirmGenreDeletion() }
             }
-        } else if let message = store.errorMessage {
+        } else if let message = store.errorMessage ?? store.notesMirrorErrorMessage {
             Text(message)
                 .foregroundStyle(.red)
                 .frame(maxWidth: .infinity, alignment: .leading)

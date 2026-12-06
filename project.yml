@@ -29,6 +29,7 @@ targets:
       properties:
         LSUIElement: true
         CFBundleDisplayName: TodoApp
+        NSAppleEventsUsageDescription: TODO をメモアプリ（iCloud）のノートにも書き出すために使用します。
     entitlements:
       path: TodoApp/TodoApp.entitlements
       properties:
@@ -36,6 +37,10 @@ targets:
         # データを Claude 等からも読めるよう ~/.todoapp/ のみ読み書きを許可（App Store 配布しないため可）
         com.apple.security.temporary-exception.files.home-relative-path.read-write:
           - /.todoapp/
+        # メモアプリ（iCloud）への書き出し用。Hardened Runtime と Sandbox の両方で Apple Events の許可が必要
+        com.apple.security.automation.apple-events: true
+        com.apple.security.temporary-exception.apple-events:
+          - com.apple.Notes
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.todoapp.TodoApp

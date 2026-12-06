@@ -60,7 +60,7 @@ Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcode
 | 項目 | 動作 |
 |---|---|
 | パネルを開く | パネルを表示 |
-| 設定... (`⌘,`) | ホットキーの変更 |
+| 設定... (`⌘,`) | ホットキーの変更、メモ（iCloud）への書き出しの有効/無効 |
 | 終了 (`⌘Q`) | アプリを終了 |
 
 ### パネルのキー操作
@@ -104,6 +104,9 @@ Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcode
 - App Sandbox は有効のまま、`~/.todoapp/` のみ読み書きを許可しています
 - 書き込みはアトミックで、ファイルのパーミッションは `600` です
 - UTF-8 として読めない場合は `todos.md.broken-<日時>` に退避し、空の状態で起動します
+- 設定で「メモ（iCloud）にも書き出す」を有効にすると、同じ内容をメモアプリのノート（タイトル `# TODO`）にも書き出します。iPhone などから閲覧できます
+  - 一方向の書き出しです。メモ側で編集しても取り込まれず、次の保存で上書きされます
+  - 初回に「TodoApp が "メモ" を制御しようとしています」という許可を求められます
 - v0.1 の保存先（Sandbox コンテナ内の `todos.json`）にデータがある場合は、初回起動時に自動で移行します（旧ファイルは `todos.json.migrated` として残ります）
 
 ## 開発
@@ -117,6 +120,7 @@ Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcode
 │   ├── TodoApp.swift          エントリポイント・メニューバー・ホットキー登録
 │   ├── PanelController.swift  フローティングパネルとキー入力の転送
 │   ├── PanelStore.swift       状態の保持と保存
+│   ├── NotesSync.swift        メモアプリへの書き出し（AppleScript）
 │   └── Views/                 SwiftUI ビュー
 ├── Packages/TodoCore/       # ロジック（UI 非依存の Swift Package）
 │   ├── Sources/TodoCore/
@@ -124,6 +128,7 @@ Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcode
 │   │   ├── TodoBoard.swift      ジャンル・TODO の操作
 │   │   ├── PanelState.swift     キー操作の状態遷移
 │   │   ├── TodoMarkdown.swift   TodoBoard ⇔ Markdown 変換
+│   │   ├── NotesMirror.swift    メモアプリへの書き出し（本文生成・ノート ID 管理）
 │   │   ├── MarkdownFileTodoRepository.swift  Markdown ファイルへの保存・旧 JSON からの移行
 │   │   └── TodoRepository.swift 保存プロトコル・旧 JSON 形式の読み込み
 │   └── Tests/TodoCoreTests/

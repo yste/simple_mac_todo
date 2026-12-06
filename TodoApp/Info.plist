@@ -22,5 +22,7 @@
 	<string>1</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>TODO をメモアプリ（iCloud）のノートにも書き出すために使用します。</string>
 </dict>
 </plist>

@@ -20,7 +20,7 @@ struct TodoApp: App {
                 .keyboardShortcut("q")
         }
         Settings {
-            SettingsView()
+            SettingsView(onNotesMirrorEnabled: { appDelegate.store?.mirrorToNotesNow() })
         }
     }
 }
@@ -28,6 +28,7 @@ struct TodoApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var panelController: PanelController?
+    private(set) var store: PanelStore?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let repository = MarkdownFileTodoRepository(
@@ -35,7 +36,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // v0.1 の保存先（Sandbox コンテナ内の JSON）から移行する
             legacyJSONURL: URL.applicationSupportDirectory.appending(path: "TodoApp/todos.json")
         )
-        let store = PanelStore(repository: repository)
+        let store = PanelStore(repository: repository, notesMirror: NotesMirrorController())
+        self.store = store
+        // Markdown が外部（Claude やエディタ）で編集されている場合もあるため、起動時に一度書き出す
+        store.mirrorToNotesNow()
         let controller = PanelController(store: store)
         panelController = controller
 

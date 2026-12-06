@@ -81,6 +81,7 @@ macOS 向けの常駐型 TODO アプリ。グローバルホットキーでフ�
 ### 3.4 設定画面
 
 - ホットキー変更（`KeyboardShortcuts.Recorder`）
+- メモ（iCloud）への書き出しの有効/無効（初期値: 無効）
 
 ## 4. アーキテクチャ
 
@@ -95,6 +96,7 @@ TodoApp.xcodeproj
     ├─ TodoBoard       ジャンル・TODO の追加/編集/削除/折りたたみ
     ├─ PanelState      フォーカス位置と入力モードの状態遷移（キー入力 → 状態変化）
     ├─ TodoMarkdown    TodoBoard ⇔ Markdown 変換
+    ├─ NotesMirror     メモアプリへの書き出し（本文生成・ノート ID 管理）
     └─ Repository      保存プロトコル + Markdown ファイル実装（旧 JSON からの移行）
 ```
 
@@ -129,6 +131,20 @@ TodoApp.xcodeproj
 
 v0.1 は Sandbox コンテナ内の JSON（`~/Library/Containers/local.todoapp.TodoApp/Data/Library/Application Support/TodoApp/todos.json`）に保存していた。
 `todos.md` が無く旧 JSON がある場合は起動時に Markdown へ移行し、旧ファイルは `todos.json.migrated` に改名して残す。
+
+### メモアプリ（iCloud）への書き出し
+
+設定で有効にすると、`todos.md` の内容をメモアプリの1つのノートにも書き出す（**一方向のミラー**。正本は `todos.md`）。iPhone 等から TODO を閲覧するための機能。
+
+- タイミング: 保存のたびに 1.5 秒待ってまとめて書き出す。起動時と、設定で有効にした時にも書き出す（`todos.md` が外部で編集されていても反映される）
+- 本文: Markdown の各行をエスケープして `<div>` で囲む（行頭の空白は `&nbsp;`、空行は `<div><br></div>`）。ノートの plaintext は元の Markdown と一致する（実機で確認済み）
+  - 見出し直後に注意書き `> TodoApp が自動生成したノートです。ここでの編集は次の保存で上書きされます。` を入れる
+- 書き出し先: 初回はデフォルトアカウントのデフォルトフォルダに新規作成し、ノート ID を UserDefaults に保存。以降は同じノートを更新する
+  - ノートが存在しない、または「最近削除した項目」（container 名 `Recently Deleted`）にある場合は新規作成する
+- 方式: NSAppleScript のハンドラを Apple Event のパラメータで呼ぶ（文字列連結によるスクリプト注入を避ける）
+- 権限: entitlement `com.apple.security.automation.apple-events`、`com.apple.security.temporary-exception.apple-events`（`com.apple.Notes`）、Info.plist `NSAppleEventsUsageDescription`。初回にユーザーの許可（オートメーション）が必要
+- 失敗してもMarkdown の保存には影響させず、パネル下部にエラーを表示する
+- メモ側の編集は取り込まない（双方向同期は、iPhone での自動書式変換や競合解決の課題があるため見送り）
 
 ## 6. 実装順序（TDD）
 

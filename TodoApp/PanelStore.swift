@@ -10,12 +10,14 @@ final class PanelStore {
     private(set) var errorMessage: String?
 
     @ObservationIgnored private let repository: any TodoRepository
+    @ObservationIgnored private let notesMirror: NotesMirrorController
     /// 読み込みに失敗した場合、既存データを上書きしないよう保存を止める
     @ObservationIgnored private var canSave = true
     @ObservationIgnored var onClose: () -> Void = {}
 
-    init(repository: any TodoRepository) {
+    init(repository: any TodoRepository, notesMirror: NotesMirrorController) {
         self.repository = repository
+        self.notesMirror = notesMirror
         do {
             state = PanelState(board: try repository.load())
         } catch {
@@ -28,6 +30,15 @@ final class PanelStore {
     var editingText: String {
         get { state.editingText }
         set { state.editingText = newValue }
+    }
+
+    /// メモへの書き出しのエラー（Markdown の保存エラーとは別に表示する）
+    var notesMirrorErrorMessage: String? { notesMirror.errorMessage }
+
+    /// 設定でメモへの書き出しを有効にしたとき等に、現在の内容をすぐ書き出す
+    func mirrorToNotesNow() {
+        guard canSave else { return }
+        notesMirror.mirrorNow(state.board)
     }
 
     func handle(_ key: PanelKey) { apply(state.handle(key)) }
@@ -53,6 +64,7 @@ final class PanelStore {
         do {
             try repository.save(state.board)
             errorMessage = nil
+            notesMirror.schedule(state.board)
         } catch {
             errorMessage = "保存に失敗しました: \(error.localizedDescription)"
         }
