@@ -6,3 +6,5 @@ DerivedData/
 .swiftpm/
 build/
 CLAUDE.md
+.claude/.loop-state/
+.claude/settings.local.json
