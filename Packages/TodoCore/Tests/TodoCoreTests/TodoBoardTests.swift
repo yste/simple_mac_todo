@@ -134,3 +134,77 @@ import Testing
         #expect(board.genres.map(\.name) == ["仕事"])
     }
 }
+
+/// ファイルから読み直した（ID が振り直された）ボードに以前の ID を引き継ぐ
+@Suite struct TodoBoardID引き継ぎTests {
+    private func reparsed(_ board: TodoBoard) -> TodoBoard {
+        TodoMarkdown.parse(TodoMarkdown.render(board))
+    }
+
+    @Test func 内容が同じなら以前のボードと等しくなる() throws {
+        var board = TodoBoard()
+        let work = try board.addGenre(name: "仕事")
+        try board.addTodo(to: work, title: "A")
+        try board.addTodo(to: work, title: "B\n2行目")
+
+        #expect(reparsed(board) != board)
+        #expect(reparsed(board).adoptingIDs(from: board) == board)
+    }
+
+    @Test func 同じ名前のジャンルと同じタイトルのTODOはIDを引き継ぐ() throws {
+        var board = TodoBoard()
+        let work = try board.addGenre(name: "仕事")
+        let a = try board.addTodo(to: work, title: "A")
+        var edited = board
+        let added = try edited.addGenre(name: "趣味")
+        try edited.addTodo(to: work, title: "C")
+        try edited.addTodo(to: added, title: "D")
+
+        let result = reparsed(edited).adoptingIDs(from: board)
+
+        #expect(result.genres[0].id == work)
+        #expect(result.genres[0].todos[0].id == a)
+        #expect(result.genres.map(\.name) == ["仕事", "趣味"])
+        #expect(result.genres[0].todos.map(\.title) == ["A", "C"])
+    }
+
+    @Test func 名前やタイトルが変わったものは新しいIDになる() throws {
+        var board = TodoBoard()
+        let work = try board.addGenre(name: "仕事")
+        let a = try board.addTodo(to: work, title: "A")
+        var edited = board
+        try edited.updateTodo(id: a, title: "A改")
+        try edited.renameGenre(id: work, to: "業務")
+
+        let result = reparsed(edited).adoptingIDs(from: board)
+
+        #expect(result.genres[0].id != work)
+        #expect(result.genres[0].todos[0].id != a)
+        #expect(result.genres[0].name == "業務")
+    }
+
+    @Test func 同名が複数あれば先頭から順に対応付ける() throws {
+        var board = TodoBoard()
+        let work = try board.addGenre(name: "仕事")
+        let first = try board.addTodo(to: work, title: "同じ")
+        let second = try board.addTodo(to: work, title: "同じ")
+
+        let result = reparsed(board).adoptingIDs(from: board)
+
+        #expect(result.genres[0].todos.map(\.id) == [first, second])
+    }
+
+    @Test func 別のジャンルへ移ったTODOは新しいIDになる() throws {
+        var board = TodoBoard()
+        let work = try board.addGenre(name: "仕事")
+        let home = try board.addGenre(name: "家")
+        let a = try board.addTodo(to: work, title: "A")
+        var edited = board
+        try edited.completeTodo(id: a)
+        try edited.addTodo(to: home, title: "A")
+
+        let result = reparsed(edited).adoptingIDs(from: board)
+
+        #expect(result.genres[1].todos[0].id != a)
+    }
+}

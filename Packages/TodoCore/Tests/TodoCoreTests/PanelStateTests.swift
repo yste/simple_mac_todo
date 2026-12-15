@@ -256,3 +256,109 @@ private struct Fixture {
         #expect(state.board.genres.map(\.name) == ["仕事"])
     }
 }
+
+/// todos.md の外部変更の反映
+@Suite struct PanelState再読み込みTests {
+    /// ファイルへ保存して読み直した（ID が振り直された）ボード
+    private func reparsed(_ board: TodoBoard) -> TodoBoard {
+        TodoMarkdown.parse(TodoMarkdown.render(board))
+    }
+
+    @Test func 内容が同じなら何も変わらない() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.b))
+        let before = f.state
+
+        #expect(f.state.reloadBoard(reparsed(f.state.board)) == .unchanged)
+        #expect(f.state == before)
+    }
+
+    @Test func 外部の変更を反映しフォーカス中の行が残っていればフォーカスを保つ() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.b))
+        var edited = f.state.board
+        try edited.addTodo(to: f.shopping, title: "牛乳")
+
+        #expect(f.state.reloadBoard(reparsed(edited)) == .applied)
+        #expect(f.state.board.genres[1].todos.map(\.title) == ["牛乳"])
+        #expect(f.state.focus == .todo(f.b))
+    }
+
+    @Test func フォーカス中の行が消えたら同じ位置の行にフォーカスする() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.a))
+        var edited = f.state.board
+        try edited.completeTodo(id: f.a)
+
+        #expect(f.state.reloadBoard(reparsed(edited)) == .applied)
+        #expect(f.state.focus == .todo(f.b))
+    }
+
+    @Test func 末尾近くの行が消えたら最終行にフォーカスする() throws {
+        var f = try Fixture()
+        f.state.setFocus(.addGenre)
+        var edited = f.state.board
+        try edited.removeGenre(id: f.shopping)
+        try edited.removeGenre(id: f.work)
+
+        f.state.reloadBoard(reparsed(edited))
+        #expect(f.state.focus == .addGenre)
+    }
+
+    @Test func 編集中の項目が残っていれば編集と入力中のテキストを保つ() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.a))
+        f.state.handle(.enter)
+        f.state.editingText = "入力中"
+        var edited = f.state.board
+        try edited.addTodo(to: f.shopping, title: "牛乳")
+
+        #expect(f.state.reloadBoard(reparsed(edited)) == .applied)
+        #expect(f.state.mode == .editing(.todo(f.a)))
+        #expect(f.state.editingText == "入力中")
+        f.state.handle(.shiftEnter)
+        #expect(f.state.board.genres[0].todos.map(\.title) == ["入力中", "B"])
+        #expect(f.state.board.genres[1].todos.map(\.title) == ["牛乳"])
+    }
+
+    @Test func 編集中の項目が外部で変更や削除されたら編集を中止する() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.a))
+        f.state.handle(.enter)
+        f.state.editingText = "入力中"
+        var edited = f.state.board
+        try edited.updateTodo(id: f.a, title: "A改")
+
+        #expect(f.state.reloadBoard(reparsed(edited)) == .editingCancelled)
+        #expect(f.state.mode == .browsing)
+        #expect(f.state.editingText == "")
+        #expect(f.state.board.genres[0].todos.map(\.title) == ["A改", "B"])
+    }
+
+    @Test func 新規入力中のジャンルが折りたたまれたら編集を中止する() throws {
+        var f = try Fixture()
+        f.state.setFocus(.addTodo(genre: f.work))
+        f.state.handle(.enter)
+        var edited = f.state.board
+        try edited.setCollapsed(true, genreID: f.work)
+
+        #expect(f.state.reloadBoard(reparsed(edited)) == .editingCancelled)
+        #expect(f.state.mode == .browsing)
+        #expect(f.state.focus == .genre(f.work))
+    }
+
+    @Test func 削除確認中のジャンルが残っていれば確認を続け消えたら解除する() throws {
+        var f = try Fixture()
+        f.state.setFocus(.genre(f.work))
+        f.state.handle(.ctrlBackspace)
+        var edited = f.state.board
+        try edited.addTodo(to: f.shopping, title: "牛乳")
+
+        f.state.reloadBoard(reparsed(edited))
+        #expect(f.state.mode == .confirmingGenreDeletion(f.work))
+
+        try edited.removeGenre(id: f.work)
+        f.state.reloadBoard(reparsed(edited))
+        #expect(f.state.mode == .browsing)
+    }
+}

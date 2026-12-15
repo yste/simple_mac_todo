@@ -41,6 +41,31 @@ final class PanelStore {
         notesMirror.mirrorNow(state.board)
     }
 
+    /// todos.md が外部（Claude やエディタ）で書き換えられたときに読み直して反映する。
+    /// アプリ自身の保存による通知は内容が同じため反映されない（`PanelState.reloadBoard`）
+    func reloadFromDisk() {
+        let board: TodoBoard
+        do {
+            board = try repository.load()
+        } catch {
+            errorMessage = "外部で変更されたデータを読み込めませんでした: \(error.localizedDescription)"
+            return
+        }
+        // 起動時の読み込み失敗で保存を止めていた場合も、読み込めたので再開する
+        let recovered = !canSave
+        canSave = true
+        switch state.reloadBoard(board) {
+        case .unchanged:
+            if recovered { errorMessage = nil }
+        case .applied:
+            errorMessage = nil
+            notesMirror.schedule(state.board)
+        case .editingCancelled:
+            errorMessage = "編集中の項目が外部で変更されたため、編集を中止しました"
+            notesMirror.schedule(state.board)
+        }
+    }
+
     func handle(_ key: PanelKey) { apply(state.handle(key)) }
     func setFocus(_ row: PanelRow) { state.setFocus(row) }
     func activate(_ row: PanelRow) { apply(state.activate(row)) }

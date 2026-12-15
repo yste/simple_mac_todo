@@ -56,6 +56,23 @@ public struct TodoBoard: Codable, Equatable, Sendable {
         genres[g].todos.remove(at: t)
     }
 
+    /// ファイルから読み直したボード（ID は読み込み時に採番される）に、`old` の ID を引き継ぐ。
+    /// 同じ名前のジャンル、そのジャンル内の同じタイトルの TODO を、先頭から順に対応付ける。
+    public func adoptingIDs(from old: TodoBoard) -> TodoBoard {
+        var unusedGenres = old.genres
+        let genres = genres.map { genre in
+            guard let index = unusedGenres.firstIndex(where: { $0.name == genre.name }) else { return genre }
+            let oldGenre = unusedGenres.remove(at: index)
+            var unusedTodos = oldGenre.todos
+            let todos = genre.todos.map { todo in
+                guard let index = unusedTodos.firstIndex(where: { $0.title == todo.title }) else { return todo }
+                return TodoItem(id: unusedTodos.remove(at: index).id, title: todo.title)
+            }
+            return Genre(id: oldGenre.id, name: genre.name, isCollapsed: genre.isCollapsed, todos: todos)
+        }
+        return TodoBoard(genres: genres)
+    }
+
     private func todoIndex(_ id: TodoItem.ID) throws -> (genre: Int, todo: Int) {
         for (g, genre) in genres.enumerated() {
             if let t = genre.todos.firstIndex(where: { $0.id == id }) {

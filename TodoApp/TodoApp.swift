@@ -30,9 +30,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var panelController: PanelController?
     private(set) var store: PanelStore?
 
+    private var watcher: DirectoryWatcher?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let fileURL = Self.realHomeDirectory.appending(path: ".todoapp/todos.md")
         let repository = MarkdownFileTodoRepository(
-            fileURL: Self.realHomeDirectory.appending(path: ".todoapp/todos.md"),
+            fileURL: fileURL,
             // v0.1 の保存先（Sandbox コンテナ内の JSON）から移行する
             legacyJSONURL: URL.applicationSupportDirectory.appending(path: "TodoApp/todos.json")
         )
@@ -40,11 +43,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.store = store
         // Markdown が外部（Claude やエディタ）で編集されている場合もあるため、起動時に一度書き出す
         store.mirrorToNotesNow()
+        watchExternalChanges(of: fileURL, store: store)
         let controller = PanelController(store: store)
         panelController = controller
 
         KeyboardShortcuts.onKeyUp(for: .togglePanel) { [weak controller] in
             controller?.toggle()
+        }
+    }
+
+    /// todos.md の外部変更（Claude やエディタ）をパネルに反映する
+    private func watchExternalChanges(of fileURL: URL, store: PanelStore) {
+        let directory = fileURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(
+            at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        watcher = DirectoryWatcher(directory: directory) { [weak store] in
+            // エディタのアトミック保存の途中（置換前）でファイルが無い瞬間は、空として読み込まない
+            guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+            store?.reloadFromDisk()
         }
     }
 

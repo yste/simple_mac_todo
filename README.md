@@ -101,6 +101,8 @@ Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcode
 ```
 
 - Claude Code などから `~/.todoapp/todos.md` を読めば TODO の内容を把握できます
+- 外部（Claude やエディタ）で `todos.md` を書き換えると、パネルに自動で反映されます
+  - 編集中の項目が外部で変更・削除された場合は、編集を中止してパネル下部に通知します
 - App Sandbox は有効のまま、`~/.todoapp/` のみ読み書きを許可しています
 - 書き込みはアトミックで、ファイルのパーミッションは `600` です
 - UTF-8 として読めない場合は `todos.md.broken-<日時>` に退避し、空の状態で起動します
@@ -119,7 +121,8 @@ Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcode
 ├── TodoApp/                 # アプリ本体（UI・OS 連携）
 │   ├── TodoApp.swift          エントリポイント・メニューバー・ホットキー登録
 │   ├── PanelController.swift  フローティングパネルとキー入力の転送
-│   ├── PanelStore.swift       状態の保持と保存
+│   ├── PanelStore.swift       状態の保持と保存・外部変更の再読み込み
+│   ├── DirectoryWatcher.swift `~/.todoapp/` の変更監視（FSEvents）
 │   ├── NotesSync.swift        メモアプリへの書き出し（AppleScript）
 │   └── Views/                 SwiftUI ビュー
 ├── Packages/TodoCore/       # ロジック（UI 非依存の Swift Package）

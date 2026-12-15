@@ -135,6 +135,49 @@ public struct PanelState: Equatable, Sendable {
         return .boardChanged
     }
 
+    /// todos.md を外部で書き換えられたときに、読み直したボードへ置き換える。
+    /// - 内容が同じ（アプリ自身の保存による通知など）なら何もしない
+    /// - フォーカス中の行が消えたら、折りたたまれたならそのジャンル行、それ以外は同じ位置の行へ移す
+    /// - 編集中の行が消えたら編集を中止し、削除確認中のジャンルが消えたら確認を解除する
+    @discardableResult
+    public mutating func reloadBoard(_ newBoard: TodoBoard) -> ReloadResult {
+        let reconciled = newBoard.adoptingIDs(from: board)
+        guard reconciled != board else { return .unchanged }
+        let oldIndex = rows.firstIndex(of: focus) ?? 0
+        let focusedGenre = genreID(containing: focus)
+        board = reconciled
+
+        var result = ReloadResult.applied
+        let rows = rows
+        if !rows.contains(focus) {
+            if case .editing = mode {
+                endEditing()
+                result = .editingCancelled
+            }
+            if let focusedGenre, board.genres.first(where: { $0.id == focusedGenre })?.isCollapsed == true {
+                focus = .genre(focusedGenre)
+            } else {
+                focus = rows[min(oldIndex, rows.count - 1)]
+            }
+        }
+        if case .confirmingGenreDeletion(let id) = mode, !board.genres.contains(where: { $0.id == id }) {
+            mode = .browsing
+        }
+        return result
+    }
+
+    /// TODO 行・TODO 追加行が属するジャンル
+    private func genreID(containing row: PanelRow) -> Genre.ID? {
+        switch row {
+        case .todo(let id):
+            return board.genres.first { $0.todos.contains { $0.id == id } }?.id
+        case .addTodo(let genre):
+            return genre
+        case .genre, .addGenre:
+            return nil
+        }
+    }
+
     private mutating func handleEditing(_ key: PanelKey, target: EditTarget) -> PanelEffect {
         switch key {
         case .shiftEnter:
@@ -235,4 +278,13 @@ public struct PanelState: Equatable, Sendable {
         else { return .none }
         return .boardChanged
     }
+}
+
+/// `PanelState.reloadBoard` の結果
+public enum ReloadResult: Equatable, Sendable {
+    /// 内容が同じため何もしなかった
+    case unchanged
+    case applied
+    /// 反映したが、編集中の項目が無くなったため編集を中止した
+    case editingCancelled
 }
