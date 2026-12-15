@@ -111,6 +111,23 @@ Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcode
   - 初回に「TodoApp が "メモ" を制御しようとしています」という許可を求められます
 - v0.1 の保存先（Sandbox コンテナ内の `todos.json`）にデータがある場合は、初回起動時に自動で移行します（旧ファイルは `todos.json.migrated` として残ります）
 
+## Claude から TODO を追加する
+
+スラッシュコマンド `/todo` で Claude Code から追加できます（パネルに自動で反映されます）。
+
+```sh
+# 導入（どのプロジェクトからでも使えるようユーザーのコマンドにリンクする）
+mkdir -p ~/.claude/commands
+ln -s "$PWD/claude/commands/todo.md" ~/.claude/commands/todo.md
+```
+
+```
+/todo #小説ネタ 何か考える    # ジャンル「小説ネタ」に追加（無ければ作成）
+/todo 牛乳を買う             # 内容に合う既存ジャンルに追加（無ければ「未分類」）
+```
+
+`~/.claude/CLAUDE.md` に保存場所（`~/.todoapp/todos.md`）を書いておくと、「TODO に追加して」と頼むだけでも追加できます。
+
 ## 開発
 
 ### 構成
@@ -135,6 +152,7 @@ Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcode
 │   │   ├── MarkdownFileTodoRepository.swift  Markdown ファイルへの保存・旧 JSON からの移行
 │   │   └── TodoRepository.swift 保存プロトコル・旧 JSON 形式の読み込み
 │   └── Tests/TodoCoreTests/
+├── claude/commands/todo.md  # Claude Code 用の追加コマンド（/todo）
 └── docs/design.md           # 設計書
 ```
 

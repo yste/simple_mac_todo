@@ -139,6 +139,12 @@ TodoApp.xcodeproj
 - ファイルが存在しない瞬間（アトミック保存の途中など）は読み込まない。読み込みに失敗した場合は現在の状態を保ち、エラーを表示する
 - 起動時の読み込み失敗で保存を無効にしていた場合、読み直しに成功したら保存を再開する
 
+### Claude からの追加
+
+- スラッシュコマンド `claude/commands/todo.md`（`~/.claude/commands/` にリンクして使う）。引数 `[#ジャンル] 内容`
+- 既存ジャンルは最後の TODO の直後に、無いジャンルはファイル末尾に追記する（既存行は変更しない）。この追記形式が読めることは `TodoMarkdownTests` で固定している
+- アプリへの反映はファイル監視による
+
 ### 旧形式からの移行
 
 v0.1 は Sandbox コンテナ内の JSON（`~/Library/Containers/local.todoapp.TodoApp/Data/Library/Application Support/TodoApp/todos.json`）に保存していた。

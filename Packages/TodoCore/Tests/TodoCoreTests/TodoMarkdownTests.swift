@@ -91,4 +91,26 @@ import Testing
         let text = "## 仕事\n- A\n  2行目\n\n  4行目\n\n- B\n"
         #expect(contents(TodoMarkdown.parse(text)) == ["仕事|false|A\n2行目\n\n4行目|B"])
     }
+
+    /// claude/commands/todo.md が Claude に指示する追記方法（既存ジャンルの末尾へ追記・新ジャンルはファイル末尾へ）
+    @Test func Claudeのスラッシュコマンドが追記した内容を読み込める() {
+        let text = """
+            # TODO
+
+            ## 仕事 <!-- collapsed -->
+            - A
+            - 追記した
+              2行目
+            ## 買い物
+            - 牛乳
+            - 追記した2
+
+            ## 小説ネタ
+            - 何か考える
+            """
+        #expect(
+            contents(TodoMarkdown.parse(text)) == [
+                "仕事|true|A|追記した\n2行目", "買い物|false|牛乳|追記した2", "小説ネタ|false|何か考える",
+            ])
+    }
 }
