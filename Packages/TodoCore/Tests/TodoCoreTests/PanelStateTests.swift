@@ -362,3 +362,90 @@ private struct Fixture {
         #expect(f.state.mode == .browsing)
     }
 }
+
+/// ⌘Z: ⌃⌫ で完了・削除したものを元に戻す
+@Suite struct PanelState取り消しTests {
+    @Test func 完了したTODOは元の位置に戻りフォーカスされる() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.a))
+        f.state.handle(.ctrlBackspace)
+
+        #expect(f.state.handle(.undo) == .boardChanged)
+        #expect(f.state.board.genres[0].todos.map(\.title) == ["A", "B"])
+        #expect(f.state.focus == .todo(f.a))
+    }
+
+    @Test func 複数の完了は新しい順に戻せる() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.a))
+        f.state.handle(.ctrlBackspace)
+        f.state.handle(.ctrlBackspace)
+        #expect(f.state.board.genres[0].todos.isEmpty)
+
+        f.state.handle(.undo)
+        #expect(f.state.board.genres[0].todos.map(\.title) == ["B"])
+        f.state.handle(.undo)
+        #expect(f.state.board.genres[0].todos.map(\.title) == ["A", "B"])
+        #expect(f.state.handle(.undo) == .none)
+    }
+
+    @Test func 戻すものが無ければ何もしない() throws {
+        var f = try Fixture()
+        let before = f.state
+        #expect(f.state.handle(.undo) == .none)
+        #expect(f.state == before)
+    }
+
+    @Test func 削除したジャンルはTODOごと元の位置に戻る() throws {
+        var f = try Fixture()
+        f.state.handle(.ctrlBackspace)
+        f.state.confirmGenreDeletion()
+        f.state.setFocus(.genre(f.shopping))
+        f.state.handle(.ctrlBackspace)
+        #expect(f.state.board.genres.isEmpty)
+
+        f.state.handle(.undo)
+        #expect(f.state.board.genres.map(\.name) == ["買い物"])
+        #expect(f.state.focus == .genre(f.shopping))
+        f.state.handle(.undo)
+        #expect(f.state.board.genres.map(\.name) == ["仕事", "買い物"])
+        #expect(f.state.board.genres[0].todos.map(\.title) == ["A", "B"])
+        #expect(f.state.focus == .genre(f.work))
+    }
+
+    @Test func 折りたたまれたジャンルに戻すときは展開する() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.b))
+        f.state.handle(.ctrlBackspace)
+        f.state.toggleCollapsed(genre: f.work)
+
+        f.state.handle(.undo)
+        #expect(!f.state.board.genres[0].isCollapsed)
+        #expect(f.state.focus == .todo(f.b))
+    }
+
+    @Test func 元のジャンルが無くなっていたら戻さず履歴から捨てる() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.a))
+        f.state.handle(.ctrlBackspace)
+        var edited = f.state.board
+        try edited.removeGenre(id: f.work)
+        f.state.reloadBoard(TodoMarkdown.parse(TodoMarkdown.render(edited)))
+
+        #expect(f.state.handle(.undo) == .none)
+        #expect(f.state.board.genres.map(\.name) == ["買い物"])
+    }
+
+    @Test func 編集中や削除確認中は取り消さない() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.a))
+        f.state.handle(.ctrlBackspace)
+        f.state.handle(.enter)
+        #expect(f.state.handle(.undo) == .none)
+        f.state.handle(.escape)
+        f.state.setFocus(.genre(f.work))
+        f.state.handle(.ctrlBackspace)
+        #expect(f.state.handle(.undo) == .none)
+        #expect(f.state.board.genres[0].todos.map(\.title) == ["B"])
+    }
+}

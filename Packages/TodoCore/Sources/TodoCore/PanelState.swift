@@ -4,6 +4,8 @@ import Foundation
 public enum PanelKey: Equatable, Sendable {
     case up, down, left, right
     case enter, shiftEnter, escape, ctrlBackspace
+    /// ⌘Z: 完了・削除の取り消し
+    case undo
 }
 
 /// パネルに並ぶ1行
@@ -43,6 +45,14 @@ public struct PanelState: Equatable, Sendable {
     public private(set) var mode: PanelMode = .browsing
     /// 編集中のテキスト（UI の入力欄とバインドする）
     public var editingText: String = ""
+    /// ⌃⌫ で完了・削除したもの（⌘Z で新しい順に戻す）
+    private var deletedHistory: [DeletedItem] = []
+    static let deletedHistoryLimit = 100
+
+    private enum DeletedItem: Equatable, Sendable {
+        case todo(TodoItem, genre: Genre.ID, index: Int)
+        case genre(Genre, index: Int)
+    }
 
     public init(board: TodoBoard) {
         self.board = board
@@ -102,6 +112,8 @@ public struct PanelState: Equatable, Sendable {
             return deleteFocusedItem()
         case .escape:
             return .closePanel
+        case .undo:
+            return undo()
         case .shiftEnter:
             break
         }
@@ -239,7 +251,11 @@ public struct PanelState: Equatable, Sendable {
     private mutating func deleteFocusedItem() -> PanelEffect {
         switch focus {
         case .todo(let id):
-            return removeFocusedRow { try $0.completeTodo(id: id) }
+            guard let g = board.genres.firstIndex(where: { $0.todos.contains { $0.id == id } }),
+                let t = board.genres[g].todos.firstIndex(where: { $0.id == id })
+            else { return .none }
+            let deleted = DeletedItem.todo(board.genres[g].todos[t], genre: board.genres[g].id, index: t)
+            return remembering(deleted, removeFocusedRow { try $0.completeTodo(id: id) })
         case .genre(let id):
             guard let genre = board.genres.first(where: { $0.id == id }) else { return .none }
             if genre.todos.isEmpty {
@@ -253,7 +269,38 @@ public struct PanelState: Equatable, Sendable {
     }
 
     private mutating func removeGenre(_ id: Genre.ID) -> PanelEffect {
-        removeFocusedRow { try $0.removeGenre(id: id) }
+        guard let index = board.genres.firstIndex(where: { $0.id == id }) else { return .none }
+        let deleted = DeletedItem.genre(board.genres[index], index: index)
+        return remembering(deleted, removeFocusedRow { try $0.removeGenre(id: id) })
+    }
+
+    /// 削除できた場合だけ取り消し履歴に積む
+    private mutating func remembering(_ deleted: DeletedItem, _ effect: PanelEffect) -> PanelEffect {
+        if effect == .boardChanged {
+            deletedHistory.append(deleted)
+            deletedHistory.removeFirst(max(0, deletedHistory.count - Self.deletedHistoryLimit))
+        }
+        return effect
+    }
+
+    /// 最後に完了・削除したものを元の位置に戻してフォーカスする。
+    /// 戻し先のジャンルが無くなっている（外部変更など）場合は戻さず履歴から捨てる
+    private mutating func undo() -> PanelEffect {
+        guard let deleted = deletedHistory.popLast() else { return .none }
+        do {
+            switch deleted {
+            case .todo(let todo, let genre, let index):
+                try board.insertTodo(todo, into: genre, at: index)
+                try board.setCollapsed(false, genreID: genre)
+                focus = .todo(todo.id)
+            case .genre(let genre, let index):
+                try board.insertGenre(genre, at: index)
+                focus = .genre(genre.id)
+            }
+        } catch {
+            return .none
+        }
+        return .boardChanged
     }
 
     /// 削除操作を行い、フォーカスを同じ位置（なければ最終行）の行へ移す

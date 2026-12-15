@@ -4,6 +4,7 @@ public enum TodoBoardError: Error, Equatable {
     case emptyText
     case notFound
     case multilineGenreName
+    case duplicateID
 }
 
 public struct TodoBoard: Codable, Equatable, Sendable {
@@ -54,6 +55,19 @@ public struct TodoBoard: Codable, Equatable, Sendable {
     public mutating func completeTodo(id: TodoItem.ID) throws {
         let (g, t) = try todoIndex(id)
         genres[g].todos.remove(at: t)
+    }
+
+    /// 取り消し用: 削除したジャンルを元の位置（範囲外なら末尾）に戻す
+    mutating func insertGenre(_ genre: Genre, at index: Int) throws {
+        guard !genres.contains(where: { $0.id == genre.id }) else { throw TodoBoardError.duplicateID }
+        genres.insert(genre, at: min(index, genres.count))
+    }
+
+    /// 取り消し用: 完了した TODO を元のジャンルの元の位置（範囲外なら末尾）に戻す
+    mutating func insertTodo(_ todo: TodoItem, into genreID: Genre.ID, at index: Int) throws {
+        guard (try? todoIndex(todo.id)) == nil else { throw TodoBoardError.duplicateID }
+        let g = try genreIndex(genreID)
+        genres[g].todos.insert(todo, at: min(index, genres[g].todos.count))
     }
 
     /// ファイルから読み直したボード（ID は読み込み時に採番される）に、`old` の ID を引き継ぐ。

@@ -60,7 +60,7 @@ struct PanelView: View {
                 .foregroundStyle(.red)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            Text("↑↓ 移動   ←→ 折りたたみ   ↵ 編集/新規   ⇧↵ 確定   ⌃⌫ 完了/削除   esc 取消/閉じる")
+            Text("↑↓ 移動   ←→ 折りたたみ   ↵ 編集/新規   ⇧↵ 確定   ⌃⌫ 完了/削除   ⌘Z 取り消し   esc 取消/閉じる")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)

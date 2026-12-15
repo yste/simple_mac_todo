@@ -152,6 +152,7 @@ final class PanelController {
         case (36, .shift), (76, .shift): return .shiftEnter
         case (53, []): return .escape
         case (51, .control): return .ctrlBackspace
+        case (6, .command): return .undo
         default: return nil
         }
     }
