@@ -126,7 +126,7 @@ private struct RowView: View {
             .padding(.leading, 20)
         case .addGenre:
             if store.state.mode == .editing(.newGenre) {
-                SingleLineEditor(text: $store.editingText, placeholder: "ジャンル名")
+                SingleLineEditor(text: $store.editingText, placeholder: "ジャンル名（#ジャンル 内容 で TODO を登録）")
             } else {
                 Label("ジャンル追加", systemImage: "plus").foregroundStyle(.secondary)
             }

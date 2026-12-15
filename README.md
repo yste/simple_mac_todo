@@ -81,6 +81,7 @@ Xcode で開発する場合は `xcodegen generate` の後に `open TodoApp.xcode
 | 編集中・新規入力中 | `↵` | 改行（TODO のみ） |
 | 編集中・新規入力中 | `esc` | 保存せずに終了 |
 
+- TODO・ジャンルの新規入力で `#小説ネタ 何か考える` のように書いて確定すると、ジャンル「小説ネタ」（無ければ作成）に TODO を登録できます
 - パネルの外をクリックすると閉じます
 - 上端のつまみ・下部のヒント欄をドラッグで移動、パネルの端・角をドラッグでサイズ変更できます
 
@@ -148,6 +149,7 @@ ln -s "$PWD/claude/commands/todo.md" ~/.claude/commands/todo.md
 │   │   ├── Models.swift         Genre / TodoItem
 │   │   ├── TodoBoard.swift      ジャンル・TODO の操作
 │   │   ├── PanelState.swift     キー操作の状態遷移
+│   │   ├── QuickEntry.swift     1行登録（#ジャンル 内容）の解釈
 │   │   ├── TodoMarkdown.swift   TodoBoard ⇔ Markdown 変換
 │   │   ├── NotesMirror.swift    メモアプリへの書き出し（本文生成・ノート ID 管理）
 │   │   ├── MarkdownFileTodoRepository.swift  Markdown ファイルへの保存・旧 JSON からの移行

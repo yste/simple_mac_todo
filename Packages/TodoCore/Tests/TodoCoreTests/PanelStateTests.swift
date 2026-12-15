@@ -449,3 +449,66 @@ private struct Fixture {
         #expect(f.state.board.genres[0].todos.map(\.title) == ["B"])
     }
 }
+
+/// 1行登録: 新規入力で「#ジャンル 内容」と書くとそのジャンルに TODO を登録する
+@Suite struct PanelState1行登録Tests {
+    private func enter(_ text: String, at row: PanelRow, _ state: inout PanelState) -> PanelEffect {
+        state.activate(row)
+        state.editingText = text
+        return state.handle(.shiftEnter)
+    }
+
+    private func todoID(_ title: String, in state: PanelState) -> TodoItem.ID? {
+        state.board.genres.lazy.flatMap(\.todos).first { $0.title == title }?.id
+    }
+
+    @Test func ジャンル追加行で書くと新しいジャンルを作ってTODOを登録しフォーカスする() throws {
+        var f = try Fixture()
+        #expect(enter("#小説ネタ 何か考える", at: .addGenre, &f.state) == .boardChanged)
+        #expect(f.state.board.genres.map(\.name) == ["仕事", "買い物", "小説ネタ"])
+        #expect(f.state.board.genres[2].todos.map(\.title) == ["何か考える"])
+        #expect(f.state.mode == .browsing)
+        #expect(f.state.focus == .todo(try #require(todoID("何か考える", in: f.state))))
+    }
+
+    @Test func 既存のジャンル名ならそのジャンルの末尾に登録する() throws {
+        var f = try Fixture()
+        enter("#仕事 C", at: .addGenre, &f.state)
+        #expect(f.state.board.genres.map(\.name) == ["仕事", "買い物"])
+        #expect(f.state.board.genres[0].todos.map(\.title) == ["A", "B", "C"])
+    }
+
+    @Test func TODO追加行でも別のジャンルを指定して登録できる() throws {
+        var f = try Fixture()
+        enter("#買い物 牛乳", at: .addTodo(genre: f.work), &f.state)
+        #expect(f.state.board.genres[0].todos.map(\.title) == ["A", "B"])
+        #expect(f.state.board.genres[1].todos.map(\.title) == ["牛乳"])
+        #expect(f.state.focus == .todo(try #require(todoID("牛乳", in: f.state))))
+    }
+
+    @Test func 折りたたまれたジャンルに登録すると展開する() throws {
+        var f = try Fixture()
+        f.state.toggleCollapsed(genre: f.work)
+        enter("#仕事 C", at: .addGenre, &f.state)
+        #expect(!f.state.board.genres[0].isCollapsed)
+        #expect(f.state.focus == .todo(try #require(todoID("C", in: f.state))))
+    }
+
+    @Test func 形式に合わなければ通常の入力として扱う() throws {
+        var f = try Fixture()
+        enter("#趣味", at: .addGenre, &f.state)
+        #expect(f.state.board.genres.map(\.name) == ["仕事", "買い物", "#趣味"])
+        enter("#1 優先", at: .addTodo(genre: f.shopping), &f.state)
+        #expect(f.state.board.genres.map(\.name) == ["仕事", "買い物", "#趣味", "1"])
+    }
+
+    @Test func 既存TODOの編集では井桁をそのままタイトルにする() throws {
+        var f = try Fixture()
+        f.state.setFocus(.todo(f.a))
+        f.state.handle(.enter)
+        f.state.editingText = "#買い物 牛乳"
+        f.state.handle(.shiftEnter)
+        #expect(f.state.board.genres[0].todos.map(\.title) == ["#買い物 牛乳", "B"])
+        #expect(f.state.board.genres[1].todos.isEmpty)
+    }
+}

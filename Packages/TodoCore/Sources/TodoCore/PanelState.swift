@@ -31,6 +31,16 @@ public enum EditTarget: Hashable, Sendable {
     case newGenre
 }
 
+extension EditTarget {
+    /// 新規入力（TODO 追加・ジャンル追加）か
+    var isNew: Bool {
+        switch self {
+        case .newTodo, .newGenre: true
+        case .todo, .genreName: false
+        }
+    }
+}
+
 public enum PanelMode: Equatable, Sendable {
     case browsing
     case editing(EditTarget)
@@ -229,16 +239,11 @@ public struct PanelState: Equatable, Sendable {
 
     private mutating func commit(_ target: EditTarget) -> PanelEffect {
         do {
-            switch target {
-            case .todo(let id):
-                try board.updateTodo(id: id, title: editingText)
-            case .newTodo(let genre):
-                try board.addTodo(to: genre, title: editingText)
-            case .genreName(let id):
-                try board.renameGenre(id: id, to: editingText)
-            case .newGenre:
-                let id = try board.addGenre(name: editingText)
-                focus = .addTodo(genre: id)
+            // 1行登録は新規入力のときだけ（既存の編集では # をそのまま文字として扱う）
+            if target.isNew, let entry = QuickEntry.parse(editingText) {
+                try commitQuickEntry(entry)
+            } else {
+                try commitEditing(target)
             }
         } catch {
             // 空白のみ等は確定せず編集を続ける
@@ -246,6 +251,30 @@ public struct PanelState: Equatable, Sendable {
         }
         endEditing()
         return .boardChanged
+    }
+
+    /// 1行登録: 指定のジャンル（無ければ末尾に作成）に TODO を登録し、展開してフォーカスする
+    private mutating func commitQuickEntry(_ entry: QuickEntry) throws {
+        var board = board
+        let genre = try board.genres.first { $0.name == entry.genre }?.id ?? board.addGenre(name: entry.genre)
+        let todo = try board.addTodo(to: genre, title: entry.title)
+        try board.setCollapsed(false, genreID: genre)
+        self.board = board
+        focus = .todo(todo)
+    }
+
+    private mutating func commitEditing(_ target: EditTarget) throws {
+        switch target {
+        case .todo(let id):
+            try board.updateTodo(id: id, title: editingText)
+        case .newTodo(let genre):
+            try board.addTodo(to: genre, title: editingText)
+        case .genreName(let id):
+            try board.renameGenre(id: id, to: editingText)
+        case .newGenre:
+            let id = try board.addGenre(name: editingText)
+            focus = .addTodo(genre: id)
+        }
     }
 
     private mutating func deleteFocusedItem() -> PanelEffect {
