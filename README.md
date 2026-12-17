@@ -13,7 +13,7 @@ macOS のメニューバーに常駐するシンプルな TODO アプリです�
 │ ▶ 買い物                                   │
 │ ＋ ジャンル追加                              │
 ├──────────────────────────────────────────┤
-│ ↑↓ 移動  ←→ 折りたたみ  ↵ 編集/新規  ⇧↵ 確定 … │
+│ ↑↓ 移動 ←→ 折りたたみ ↵ 編集/新規 ⇧↵ 確定 ⌃⌫ 完了/削除 ⌘Z 取り消し esc 閉じる │
 └──────────────────────────────────────────┘
 ```
 
@@ -137,6 +137,12 @@ ln -s "$PWD/claude/commands/todo.md" ~/.claude/commands/todo.md
 ```
 .
 ├── project.yml              # XcodeGen 定義
+├── .swift-format            # lint 設定
+├── .github/workflows/ci.yml # CI（lint / test / build）
+├── .claude/                 # Claude Code 設定
+│   ├── settings.json          hook・実行許可
+│   ├── hooks/                 check.sh（全チェック）・Stop / PostToolUse hook
+│   └── agents/fixer.md        修正専門エージェント
 ├── TodoApp/                 # アプリ本体（UI・OS 連携）
 │   ├── TodoApp.swift          エントリポイント・メニューバー・ホットキー登録
 │   ├── PanelController.swift  フローティングパネルとキー入力の転送
@@ -153,7 +159,8 @@ ln -s "$PWD/claude/commands/todo.md" ~/.claude/commands/todo.md
 │   │   ├── TodoMarkdown.swift   TodoBoard ⇔ Markdown 変換
 │   │   ├── NotesMirror.swift    メモアプリへの書き出し（本文生成・ノート ID 管理）
 │   │   ├── MarkdownFileTodoRepository.swift  Markdown ファイルへの保存・旧 JSON からの移行
-│   │   └── TodoRepository.swift 保存プロトコル・旧 JSON 形式の読み込み
+│   │   ├── TodoRepository.swift 保存プロトコル・旧 JSON 形式の読み込み
+│   │   └── SecureFile.swift     アトミック書き込み・権限設定・破損ファイルの退避
 │   └── Tests/TodoCoreTests/
 ├── claude/commands/todo.md  # Claude Code 用の追加コマンド（/todo）
 └── docs/design.md           # 設計書
